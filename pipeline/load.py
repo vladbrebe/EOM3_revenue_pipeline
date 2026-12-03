@@ -6,7 +6,6 @@ from sqlalchemy.engine import Engine
 
 from pipeline.db import is_postgres
 
-
 def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int:
     """Write df to schema.table (just table in the offline fallback). Returns the rows written."""
     schema = schema if is_postgres(engine) else None
