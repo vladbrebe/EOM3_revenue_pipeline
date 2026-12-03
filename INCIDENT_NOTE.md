@@ -5,7 +5,7 @@
 
 ## Summary
 
-The store revenue report had six faults across five messages: rerunning the pipeline doubled every
+The store revenue report had six faults: rerunning the pipeline doubled every
 figure, no targets were shown because dates and store names were misread, store 2's April
 target was duplicated, every payment on 30 April was missing, and payments for unreturned rentals
 were dropped. 
