@@ -15,6 +15,7 @@ First `if_exists="append"`
 
 ### Fault 1
 
+#### Report
 - **Symptom:** The Operations team sent a message; they reported at 07:45 that every figure in the table had doubled
                 since the 07:30 rerun. We ran the pipeline twice in a row and confirmed this: the first run
                 loaded £55,069.98 from 13,102 payments, and the second loaded £110,139.96 from 26,204 payments,
@@ -27,17 +28,81 @@ First `if_exists="append"`
                 on `(store_id, month)` so the database rejects duplicate rows automatically. Or, add a test which
                 asserts that the table's length, `len(df)`, remains as expected.
 
+#### Code Block
 For this fault we made changes in the following code block, found in pipeline/load.py
-```python
+```diff
 def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int:
     """Write df to schema.table (just table in the offline fallback). Returns the rows written."""
     schema = schema if is_postgres(engine) else None
     with engine.begin() as conn:
-        df.to_sql(table, conn, schema=schema, if_exists="replace", index=False)
+-        df.to_sql(table, conn, schema=schema, if_exists="append", index=False)
++        df.to_sql(table, conn, schema=schema, if_exists="replace", index=False)
     return len(df)
 ```
 
 ### Fault 2
+
+#### Report
+- **Symptom:** Finance reported at 08:20 that the report did not show a single target, although targets had been
+                sent for both stores for February, March and April.
+                Every row in the table had an empty `target_gbp` and `pct_of_target`.
+- **Root cause:** In `pipeline/transform.py`, `clean_targets()` parsed finance's `month_start` column with
+                    `pd.to_datetime()` and no format. Finance writes dates as dd/mm/yyyy, but pandas read
+                    them month first, so `01/02/2007` became 2 January 2007. Every target was given a
+                    January month, so none matched the February to April rows in `add_targets()`.
+- **Fix:** Added `format="%d/%m/%Y"` to `pd.to_datetime()`, so `01/02/2007` is read as 1 February 2007.
+- **Prevention:** Always give an explicit date format when parsing dates from a file.
+                    Finished the test `test_clean_targets_reads_dates_day_first`, which checks that
+                    `01/03/2007` becomes 1 March 2007. Add a check that warns when a report row has no target.
+
+
+#### Code Block
+```diff
+ def clean_targets(targets: pd.DataFrame) -> pd.DataFrame:
+     """Turn finance's file into store_id, month and target_gbp."""
+-    store_id = targets["store"].str.extract(r"Store (\d)")[0]
+-    month_start = pd.to_datetime(targets["month_start"])
++    store_id = targets["store"].str.extract(r"(?i)store.*?(\d+)")[0]
++    month_start = pd.to_datetime(targets["month_start"], format="%d/%m/%Y")
+     return pd.DataFrame({
+         "store_id": pd.to_numeric(store_id).astype("Int64"),
+         "month": month_start.dt.to_period("M").dt.to_timestamp(),
+         "target_gbp": targets["target_gbp"],
+     })
+```
+
+
+### Fault 4
+
+- **Symptom:** Finance reminded us at 08:25 that store 2's April target was resubmitted on 10 April,
+                and that the later submission replaces the earlier one. Store 2 April appeared twice
+                with the same revenue of £11,456.42, once with the old target of £13,500 and
+                once with the new target of £14,500.
+- **Root cause:** In `pipeline/transform.py`, `clean_targets()` was not dropping duplicates.
+- **Fix:** Sorted the targets by `submitted`, oldest first, then kept only the last row for each store
+                and month, so the most recent submission is kept. 
+- **Prevention:**  Finish the test `test_clean_targets_keeps_only_the_latest_submission`, which checks
+                    that only the later of two targets for the same store and month is kept.
+                    Add a check that the report has exactly one row per store and month before it is loaded.
+
+```diff
+ def clean_targets(targets: pd.DataFrame) -> pd.DataFrame:
+     """Turn finance's file into store_id, month and target_gbp."""
++    targets = targets.sort_values("submitted", kind="stable", ascending=True)  # oldest submission first; ties maintain file order
+     store_id = targets["store"].str.extract(r"(?i)store.*?(\d+)")[0]
+     month_start = pd.to_datetime(targets["month_start"], format="%d/%m/%Y")
+     return pd.DataFrame({
+         "store_id": pd.to_numeric(store_id).astype("Int64"),
+         "month": month_start.dt.to_period("M").dt.to_timestamp(),
+         "target_gbp": targets["target_gbp"],
+-    })
++    }).drop_duplicates(subset=["store_id", "month"], keep="last")
+```
+
+
+
+
+
 
 
 ## Checks after the fixes
