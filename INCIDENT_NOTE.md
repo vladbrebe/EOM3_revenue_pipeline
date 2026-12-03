@@ -12,10 +12,7 @@ were dropped.
 All six are fixed. The pipeline now loads £60,797.86 from 14,414 payments across 6 rows,
 each with a target, matching the source figures, and a second run gives the same totals.
 
-First `if_exists="append"`
-
 ## Faults found
-
 
 
 ### Fault 1
