@@ -217,9 +217,11 @@ Loaded 6 rows into xx_store_monthly_revenue
 Loaded: £60,797.86 from 14,414 payments
 Source: £60,797.86 from 14,414 payments
 Totals match the source: True
-
 ```
 
+```
+8 passed in 0.40s
+```
 ## Anything still open
 
-Faults you suspect but didn't fix, or questions you would ask the business.
+- PostgreSQL was not reachable, so all fixes were verified with the offline fallback. Still needs checking against the live database.
