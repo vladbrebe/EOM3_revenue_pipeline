@@ -62,10 +62,10 @@ def test_add_targets_works_out_the_percentage():
 
 # ---------------------------------------------------------------- unfinished tests: your turn
 
-def todo_test_clean_targets_reads_dates_day_first():
+def test_clean_targets_reads_dates_day_first():
     """Finance writes dates as dd/mm/yyyy: 01/03/2007 is 1 March 2007."""
     targets = clean_targets(make_targets(["Store 1"], ["01/03/2007"]))
-    pytest.fail("Write your assert, then delete this line")
+    assert targets["month"].tolist() == [pd.Timestamp("2007-03-01")]
 
 
 def todo_test_clean_targets_reads_every_store_format():
