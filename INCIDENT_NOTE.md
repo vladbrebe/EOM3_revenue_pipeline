@@ -133,7 +133,23 @@ In pipeline/extract.py
 ```
 
 
+### Fault 5:
 
+- **Symptom:** Customer services reported at 09:05 that the report showed no payments for unreturned
+                rentals in any month, although a film rented from store 2 in March had never come back
+                but did have a payment associated to it.
+- **Root cause:** In `pipeline/transform.py`, `clean_payments()` called `payments.dropna()` with no arguments,
+                which drops a row if any column is empty. An empty `return_date` (`NaT`) was removed before
+                the `unreturned` flag was calculated, and its payment was lost.
+- **Fix:** Limited `dropna()` to the columns the report needs, so a payment with no return date is kept. but flagged as unreturned.
+- **Prevention:** Finished the test `test_clean_payments_keeps_unreturned_rentals`, which checks that a payment with no return date
+                is kept and flagged. 
+                Never call `dropna()` without `subset=`: deciding in which columns a missing value makes the entire row invalid.
+
+```diff
+-    payments = payments.dropna()
++    payments = payments.dropna(subset=["payment_id", "amount", "payment_date", "store_id"])
+```
 
 
 
