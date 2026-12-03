@@ -1,15 +1,26 @@
 # Incident note: store revenue pipeline
 
-**Your name:**
-**Date:**
+**Your name: Vlad Brebeanu**
+**Date: 03/12/2026**
 
 ## Summary
 
 In two or three sentences: what was wrong with the report, and what state is it in now?
 
+First `if_exists="append"`
+
 ## Faults found
 
-Copy the block below once for every fault you fixed.
+Fix 1. We change `if_exists="append"` to `if_exists="replace"`` in the `to_sql()` function.
+Otherwise, every subsequent run of the pipeline would duplicate the data
+```python
+def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int:
+    """Write df to schema.table (just table in the offline fallback). Returns the rows written."""
+    schema = schema if is_postgres(engine) else None
+    with engine.begin() as conn:
+        df.to_sql(table, conn, schema=schema, if_exists="replace", index=False)
+    return len(df)
+```
 
 ### Fault 1
 

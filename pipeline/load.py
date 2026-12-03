@@ -11,5 +11,5 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
     """Write df to schema.table (just table in the offline fallback). Returns the rows written."""
     schema = schema if is_postgres(engine) else None
     with engine.begin() as conn:
-        df.to_sql(table, conn, schema=schema, if_exists="append", index=False)
+        df.to_sql(table, conn, schema=schema, if_exists="replace", index=False)
     return len(df)
