@@ -68,11 +68,11 @@ def test_clean_targets_reads_dates_day_first():
     assert targets["month"].tolist() == [pd.Timestamp("2007-03-01")]
 
 
-def todo_test_clean_targets_reads_every_store_format():
+def test_clean_targets_reads_every_store_format():
     """Finance types the store in different ways. All three of these are store 2."""
     targets = clean_targets(make_targets(["Store 2", "store 2", "STORE-02"],
                                          ["01/03/2007", "01/04/2007", "01/05/2007"]))
-    pytest.fail("Write your assert, then delete this line")
+    assert targets["store_id"].to_list() == [2, 2, 2]
 
 
 def todo_test_clean_targets_keeps_only_the_latest_submission():
