@@ -7,7 +7,7 @@
 
 The store revenue report had six faults: rerunning the pipeline doubled every
 figure, no targets were shown because dates and store names were misread, store 2's April
-target was duplicated, every payment on 30 April was missing, and payments for unreturned rentals
+target was duplicated, every payment on 30 April after 00:00:00 was missing, and payments for unreturned rentals
 were dropped. 
 All six are fixed. The pipeline now loads £60,797.86 from 14,414 payments across 6 rows,
 each with a target, matching the source figures, and a second run gives the same totals.
