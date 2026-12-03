@@ -11,8 +11,14 @@ First `if_exists="append"`
 
 ## Faults found
 
-Fix 1. We change `if_exists="append"` to `if_exists="replace"`` in the `to_sql()` function.
-Otherwise, every subsequent run of the pipeline would duplicate the data
+
+### Fault 1
+
+- **Symptom:** When the Pipeline is being ran twice in a row it appends duplicate data instead of replacing the existing table
+- **Root cause:** In .\pipeline\load.py file, the `df.to_sql()` function.
+- **Fix:** Changed `if_exists="append"` instead of `if_exists="replace"` in the function parameters
+- **Prevention:** Run the pipeline twice in a row and verify that it returns the same output both times
+
 ```python
 def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int:
     """Write df to schema.table (just table in the offline fallback). Returns the rows written."""
@@ -22,12 +28,8 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
     return len(df)
 ```
 
-### Fault 1
+### Fault 2
 
-- **Symptom:** what someone saw, and which message it explains.
-- **Root cause:** the file and function, and why the code gave the wrong result.
-- **Fix:** what you changed.
-- **Prevention:** a test, a check or a habit that would catch this next time.
 
 ## Checks after the fixes
 
