@@ -19,7 +19,6 @@ st.title("Store revenue against target")
 # targets = extract_targets()
 # summary = summarise_by_store_month(clean_payments(payments))
 # report = add_targets(summary, clean_targets(targets))
-# report = pd.read_csv(ROOT / "data" / "snapshot" / "store_monthly_revenue.csv", parse_dates=["month"])
 
 @st.cache_data(ttl=3600)
 def build_report() -> pd.DataFrame:
@@ -28,6 +27,7 @@ def build_report() -> pd.DataFrame:
     summary = summarise_by_store_month(clean_payments(payments))
     return add_targets(summary, clean_targets(extract_targets()))
 
+# report = pd.read_csv(ROOT / "data" / "snapshot" / "store_monthly_revenue.csv", parse_dates=["month"])
 report = build_report()
 
 

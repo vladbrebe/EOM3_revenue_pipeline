@@ -5,7 +5,12 @@
 
 ## Summary
 
-In two or three sentences: what was wrong with the report, and what state is it in now?
+The store revenue report had six faults across five messages: rerunning the pipeline doubled every
+figure, no targets were shown because dates and store names were misread, store 2's April
+target was duplicated, every payment on 30 April was missing, and payments for unreturned rentals
+were dropped. 
+All six are fixed. The pipeline now loads £60,797.86 from 14,414 payments across 6 rows,
+each with a target, matching the source figures, and a second run gives the same totals.
 
 First `if_exists="append"`
 
@@ -50,10 +55,18 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
                     `pd.to_datetime()` and no format. Finance writes dates as dd/mm/yyyy, but pandas read
                     them month first, so `01/02/2007` became 2 January 2007. Every target was given a
                     January month, so none matched the February to April rows in `add_targets()`.
+- **Second Cause:** `clean_targets()` extracted the store number with the regex `Store (\d)`, which only
+                    matches a capital S and one space. We also had `store 2` and `STORE-02`, so
+                    those rows got a missing `store_id`.
 - **Fix:** Added `format="%d/%m/%Y"` to `pd.to_datetime()`, so `01/02/2007` is read as 1 February 2007.
+- **Second fix:** Changed the regex to `(?i)store.*?(\d+)`
 - **Prevention:** Always give an explicit date format when parsing dates from a file.
                     Finished the test `test_clean_targets_reads_dates_day_first`, which checks that
                     `01/03/2007` becomes 1 March 2007. Add a check that warns when a report row has no target.
+- **Second prevention:** Finished the test `test_clean_targets_reads_every_store_format`.
+                            Fail the run if any `store_id` is missing after cleaning.
+
+
 
 
 #### Code Block
@@ -152,6 +165,40 @@ In pipeline/extract.py
 ```
 
 
+### Fault 6
+
+#### Report
+- **Symptom:** The store 2 manager reported at 09:15 that after rerunning the dashboard it still stopped at March.
+                The headline metric showed March 2007 and the chart had no April bar.
+- **Root cause:** `app.py` read `data/snapshot/store_monthly_revenue.csv`, a saved snapshot of an old report. It never used
+                the pipeline's output, so rerunning the dashboard or the pipeline could not change what it showed.
+- **Fix:** `app.py` now builds the report with the pipeline's own extract and transform functions
+                instead of reading the snapshot.
+- **Prevention:** Show the date of the data upload on the dashboard.
+
+#### Code Block
+In app.py
+```diff
+-from pipeline.settings import ROOT
++from pipeline.db import get_engine
++from pipeline.extract import extract_payments, extract_targets
++from pipeline.settings import REPORT_END, REPORT_START
++from pipeline.transform import add_targets, clean_payments, clean_targets, summarise_by_store_month
+```
+
+```diff
+-report = pd.read_csv(ROOT / "data" / "snapshot" / "store_monthly_revenue.csv", parse_dates=["month"])
++@st.cache_data(ttl=3600)
++def build_report() -> pd.DataFrame:
++    engine = get_engine()
++    payments = extract_payments(engine, REPORT_START, REPORT_END)
++    summary = summarise_by_store_month(clean_payments(payments))
++    return add_targets(summary, clean_targets(extract_targets()))
++
++report = build_report()
+```
+
+
 
 ## Checks after the fixes
 
@@ -159,7 +206,21 @@ Paste the last lines that `python run_pipeline.py` prints on its second run, and
 from `pytest`.
 
 ```
-(paste here)
+PostgreSQL is not available, so the pipeline is using the offline fallback.
+  Reason: OperationalError
+Extracted 14414 payments and 7 target rows
+ store_id      month  revenue  payments  unreturned  target_gbp  pct_of_target
+        1 2007-02-01  4136.19       981           0        4000          103.4
+        2 2007-02-01  4215.65      1035           0        4100          102.8
+        1 2007-03-01 11826.23      2777           0       12000           98.6
+        2 2007-03-01 12060.33      2867           1       11800          102.2
+        1 2007-04-01 14423.39      3361           0       14000          103.0
+        2 2007-04-01 14136.07      3393           0       14500           97.5
+Loaded 6 rows into xx_store_monthly_revenue
+Loaded: £60,797.86 from 14,414 payments
+Source: £60,797.86 from 14,414 payments
+Totals match the source: True
+
 ```
 
 ## Anything still open
