@@ -29,7 +29,7 @@ First `if_exists="append"`
                 asserts that the table's length, `len(df)`, remains as expected.
 
 #### Code Block
-For this fault we made changes in the following code block, found in pipeline/load.py
+In pipeline/load.py
 ```diff
 def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int:
     """Write df to schema.table (just table in the offline fallback). Returns the rows written."""
@@ -57,6 +57,7 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
 
 
 #### Code Block
+In pipeline/transform.py
 ```diff
  def clean_targets(targets: pd.DataFrame) -> pd.DataFrame:
      """Turn finance's file into store_id, month and target_gbp."""
@@ -72,8 +73,9 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
 ```
 
 
-### Fault 4
+### Fault 3
 
+#### Report
 - **Symptom:** Finance reminded us at 08:25 that store 2's April target was resubmitted on 10 April,
                 and that the later submission replaces the earlier one. Store 2 April appeared twice
                 with the same revenue of £11,456.42, once with the old target of £13,500 and
@@ -85,6 +87,8 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
                     that only the later of two targets for the same store and month is kept.
                     Add a check that the report has exactly one row per store and month before it is loaded.
 
+#### Code Block
+In pipeline/transform.py
 ```diff
  def clean_targets(targets: pd.DataFrame) -> pd.DataFrame:
      """Turn finance's file into store_id, month and target_gbp."""
@@ -99,6 +103,34 @@ def load_table(df: pd.DataFrame, table: str, engine: Engine, schema: str) -> int
 +    }).drop_duplicates(subset=["store_id", "month"], keep="last")
 ```
 
+
+### Fault 4
+
+#### Report
+- **Symptom:** The store 1 manager reported at 08:40 that April was about £3,000 below what the tills recorded.
+                The report showed £11,379.15 from 2,685 payments for store 1 in April, against £14,423.39 in
+                the fallback/payments.csv.
+- **Root cause:** In `pipeline/extract.py`, `extract_payments()` filtered with `payment_date <= end` in both
+                the SQL query and the offline fallback. `end` is `"2007-04-30"`, a date with no time,
+                so it defaults to `2007-04-30 00:00:00`, the start of the day. So after April 30 midnight
+                was excluded.
+- **Fix:** In the SQL, changed the end condition to "before the start of the next day".
+- **Prevention:** Filter timestamps with a half-open range: `>= start` and `< the day after end`. Add a test
+                    that a payment at 18:00 on the last day of the period is extracted.
+
+#### Code Block
+In pipeline/extract.py
+```diff
+ WHERE p.payment_date >= :start
+-  AND p.payment_date <= :end
++  AND p.payment_date < CAST(:end AS date) + INTERVAL '1 day'
+```
+
+```diff
+-    in_period = (payments["payment_date"] >= start) & (payments["payment_date"] <= end)
++    in_period = ((payments["payment_date"] >= start)
++                 & (payments["payment_date"] < pd.Timestamp(end) + pd.Timedelta(days=1)))
+```
 
 
 
