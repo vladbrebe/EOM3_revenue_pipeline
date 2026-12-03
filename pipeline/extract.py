@@ -20,7 +20,7 @@ JOIN main.rental AS r
 JOIN main.inventory AS i
   ON i.inventory_id = r.inventory_id
 WHERE p.payment_date >= :start
-  AND p.payment_date <= CAST(:end AS date) + INTERVAL '1 day'
+  AND p.payment_date < CAST(:end AS date) + INTERVAL '1 day'
 """
 
 
@@ -32,7 +32,8 @@ def extract_payments(engine: Engine, start: str, end: str) -> pd.DataFrame:
 
     # Offline fallback: the same columns, saved from the database as a CSV file
     payments = pd.read_csv(FALLBACK_PAYMENTS_CSV, parse_dates=["payment_date", "return_date"])
-    in_period = (payments["payment_date"] >= start) & (payments["payment_date"] <= end)
+    in_period =  ((payments["payment_date"] >= start) 
+                & (payments["payment_date"] < pd.Timestamp(end) + pd.Timedelta(days=1)))
     return payments[in_period]
 
 
