@@ -20,7 +20,7 @@ JOIN main.rental AS r
 JOIN main.inventory AS i
   ON i.inventory_id = r.inventory_id
 WHERE p.payment_date >= :start
-  AND p.payment_date <= :end
+  AND p.payment_date <= CAST(:end AS date) + INTERVAL '1 day'
 """
 
 
