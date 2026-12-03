@@ -25,13 +25,14 @@ def summarise_by_store_month(payments: pd.DataFrame) -> pd.DataFrame:
 
 def clean_targets(targets: pd.DataFrame) -> pd.DataFrame:
     """Turn finance's file into store_id, month and target_gbp."""
+    targets = targets.sort_values("submitted", kind="stable", ascending=True) # sorts rows, oldest first. Ties maintains relative file order
     store_id = targets["store"].str.extract(r"(?i)store.*?(\d+)")[0]
     month_start = pd.to_datetime(targets["month_start"], format="%d/%m/%Y")
     return pd.DataFrame({
         "store_id": pd.to_numeric(store_id).astype("Int64"),
         "month": month_start.dt.to_period("M").dt.to_timestamp(),
         "target_gbp": targets["target_gbp"],
-    })
+    }).drop_duplicates(subset=["store_id", "month"], keep="last")
 
 
 def add_targets(summary: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
